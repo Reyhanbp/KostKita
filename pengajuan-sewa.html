@@ -249,8 +249,15 @@
       document.getElementById("durationMonths").value = btn.dataset.months;
     }
 
-    function goToConfirmation(e) {
+    async function goToConfirmation(e) {
       e.preventDefault();
+
+      const user = JSON.parse(localStorage.getItem("kostkitaUser") || "null");
+      if (!user) {
+        showToast("Silakan login terlebih dahulu untuk mengajukan sewa.", "error");
+        setTimeout(() => { window.location.href = "login.html"; }, 700);
+        return;
+      }
 
       const name = document.getElementById("tenantName").value.trim() || "Nama Mahasiswa";
       const email = document.getElementById("tenantEmail").value.trim();
@@ -267,10 +274,7 @@
       document.getElementById("confirmDuration").textContent = `${months} bulan`;
       document.getElementById("confirmTotalAmount").textContent = formatRupiah(total);
 
-      // Simpan data pesanan sementara untuk halaman pembayaran
-      localStorage.setItem(
-        "kostkita_booking",
-        JSON.stringify({
+      const booking = {
           kostName: "Kost Dahlia",
           tenantName: name,
           email,
@@ -279,9 +283,31 @@
           months,
           monthlyPrice: MONTHLY_PRICE,
           totalAmount: total,
-          note
-        })
-      );
+          note,
+          user_id: user.id
+      };
+
+      const submitButton = document.querySelector("#rentForm button[type=submit]");
+      submitButton.disabled = true;
+      submitButton.textContent = "Menyimpan...";
+      try {
+        const response = await fetch("api.php?action=booking", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+            user_id: user.id, kost_name: booking.kostName, tenant_name: name, email, phone,
+            start_date: rawDate, months, monthly_price: MONTHLY_PRICE, total_amount: total, note
+          })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Pengajuan gagal disimpan");
+        booking.bookingId = result.booking_id;
+        localStorage.setItem("kostkita_booking", JSON.stringify(booking));
+        showToast("Pengajuan sewa berhasil disimpan.");
+      } catch (error) {
+        showToast(error.message, "error");
+        submitButton.disabled = false;
+        submitButton.textContent = "Lanjutkan";
+        return;
+      }
 
       document.getElementById("stepFormSection").classList.add("hidden");
       document.getElementById("stepConfirmSection").classList.remove("hidden");

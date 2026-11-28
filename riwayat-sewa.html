@@ -129,10 +129,13 @@
   </footer>
 
   <script>
-    // Sinkronisasi transaksi baru dari halaman pembayaran jika user menyelesaikan simulasi
-    (function syncOrdersHistory() {
+    // Ambil riwayat transaksi dari database
+    (async function syncOrdersHistory() {
       try {
-        const savedOrders = JSON.parse(localStorage.getItem("kostkita_orders") || "[]");
+        const user = JSON.parse(localStorage.getItem("kostkitaUser") || "null");
+        const response = await fetch("api.php?action=orders");
+        const result = await response.json();
+        const savedOrders = result.data || [];
         if (!savedOrders.length) return;
 
         const historyList = document.getElementById("historyList");
@@ -146,11 +149,11 @@
 
         const itemsToRender = [
           ...savedOrders.map((item) => ({
-            kostName: item.kostName || "Kost Dahlia",
-            startDate: item.startDate || "1 Desember 2026",
+            kostName: item.kost_name || "Kost Dahlia",
+            startDate: item.start_date || "1 Desember 2026",
             months: item.months || 3,
-            totalAmount: item.totalAmount || 4350000,
-            paid: true
+            totalAmount: item.total_amount || 4350000,
+            paid: item.payment_status === "Berhasil"
           })),
           defaultUnpaidItem
         ];

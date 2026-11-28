@@ -358,8 +358,9 @@
 
     function handleQuickLogin(provider) {
       const activeRole = document.getElementById("loginRoleInput").value;
-      alert(`Melanjutkan masuk menggunakan ${provider} sebagai ${activeRole}...`);
-      window.location.href = activeRole === "Mitra Pemilik" ? "admin.html" : "index.html";
+      if (typeof showToast === "function") {
+        showToast(`Login ${provider} belum tersedia. Gunakan email dan kata sandi untuk masuk sebagai ${activeRole}.`, "error");
+      }
     }
   </script>
   <script src="js/app.js"></script>

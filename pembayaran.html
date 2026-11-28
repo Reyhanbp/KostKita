@@ -226,30 +226,23 @@
       selectedMethod = btn.dataset.method;
     }
 
-    function processPayment() {
-      const trxCode = "KK-2026-00125";
-      document.getElementById("receiptCode").textContent = trxCode;
-
-      // Simpan riwayat transaksi simulasi
+    async function processPayment() {
+      const user = JSON.parse(localStorage.getItem("kostkitaUser") || "null");
       try {
-        const history = JSON.parse(localStorage.getItem("kostkita_orders") || "[]");
-        history.unshift({
-          code: trxCode,
-          kostName: bookingData.kostName || "Kost Dahlia",
-          months: bookingData.months || 3,
-          startDate: bookingData.startDate || "1 Desember 2026",
-          totalAmount: bookingData.totalAmount || 4350000,
-          method: selectedMethod,
-          status: "Lunas"
+        const response = await fetch("api.php?action=payment", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ booking_id: bookingData.bookingId || null, booking: bookingData, method: selectedMethod })
         });
-        localStorage.setItem("kostkita_orders", JSON.stringify(history));
+        const result = await response.json();
+        if (!response.ok) return showToast(result.error || "Pembayaran gagal disimpan", "error");
+        document.getElementById("receiptCode").textContent = result.code;
+        showToast("Pembayaran berhasil disimpan ke database.");
+        document.getElementById("paymentStepSection").classList.add("hidden");
+        document.getElementById("paymentSuccessSection").classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
       } catch (err) {
-        // Abaikan jika storage tidak tersedia
+        showToast("Server database belum berjalan. Pastikan Apache dan MySQL Laragon aktif.", "error");
       }
-
-      document.getElementById("paymentStepSection").classList.add("hidden");
-      document.getElementById("paymentSuccessSection").classList.remove("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   </script>
   <script src="js/app.js"></script>
