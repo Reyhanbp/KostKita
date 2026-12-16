@@ -39,7 +39,7 @@
         <div class="rent-page-header">
           <h1>Ajukan Sewa</h1>
           <p class="rent-subtitle">
-            Lengkapi data berikut untuk mengajukan penyewaan Kost Dahlia.
+            Lengkapi data berikut untuk mengajukan penyewaan <span id="subtitleKostName">Kost Dahlia</span>.
           </p>
         </div>
 
@@ -100,9 +100,9 @@
           <!-- KARTU RINGKASAN KOST KANAN -->
           <aside class="rent-summary-card">
             <h2>Ringkasan Kost</h2>
-            <div class="summary-kost-name">Kost Dahlia</div>
-            <div class="summary-kost-price">Rp1.450.000 / bulan</div>
-            <p class="summary-kost-loc">Lokasi: dekat kampus</p>
+            <div class="summary-kost-name" id="summaryKostName">Kost Dahlia</div>
+            <div class="summary-kost-price" id="summaryKostPrice">Rp1.450.000 / bulan</div>
+            <p class="summary-kost-loc" id="summaryKostLoc">Lokasi: dekat kampus</p>
           </aside>
         </div>
       </section>
@@ -125,7 +125,7 @@
               <div class="confirm-rows">
                 <div class="confirm-row">
                   <span>Nama kost</span>
-                  <strong>Kost Dahlia</strong>
+                  <strong id="confirmKostName">Kost Dahlia</strong>
                 </div>
                 <div class="confirm-row">
                   <span>Nama penyewa</span>
@@ -141,7 +141,7 @@
                 </div>
                 <div class="confirm-row">
                   <span>Harga per bulan</span>
-                  <strong>Rp1.450.000</strong>
+                  <strong id="confirmMonthlyPrice">Rp1.450.000</strong>
                 </div>
               </div>
             </div>
@@ -221,7 +221,33 @@
   </footer>
 
   <script>
-    const MONTHLY_PRICE = 1450000;
+    // Kost yang dipilih diambil dari database berdasarkan id di URL (nama dan harga tidak bisa diubah lewat URL)
+    const kostId = new URLSearchParams(location.search).get("id");
+    let KOST_NAME = "";
+    let MONTHLY_PRICE = 0;
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const backToSearch = (message) => {
+        showToast(message, "error");
+        setTimeout(() => { window.location.href = "cari-kost.html"; }, 1200);
+      };
+      if (!/^\d+$/.test(kostId || "")) return backToSearch("Pilih kost terlebih dahulu sebelum mengajukan sewa.");
+      let kost;
+      try {
+        kost = await kkFetchKosts(kostId);
+      } catch (error) {
+        return backToSearch(error.message);
+      }
+      KOST_NAME = kost.name;
+      MONTHLY_PRICE = kost.price;
+      const priceText = "Rp" + MONTHLY_PRICE.toLocaleString("id-ID");
+      document.getElementById("subtitleKostName").textContent = KOST_NAME;
+      document.getElementById("summaryKostName").textContent = KOST_NAME;
+      document.getElementById("summaryKostPrice").textContent = priceText + " / bulan";
+      document.getElementById("summaryKostLoc").textContent = "Lokasi: " + (kost.location || "belum diisi");
+      document.getElementById("confirmKostName").textContent = KOST_NAME;
+      document.getElementById("confirmMonthlyPrice").textContent = priceText;
+    });
 
     function formatRupiah(num) {
       return "Rp" + num.toLocaleString("id-ID");
@@ -249,8 +275,19 @@
       document.getElementById("durationMonths").value = btn.dataset.months;
     }
 
-    function goToConfirmation(e) {
+    async function goToConfirmation(e) {
       e.preventDefault();
+      if (!MONTHLY_PRICE) {
+        showToast("Data kost belum termuat. Coba lagi sebentar.", "error");
+        return;
+      }
+
+      const user = JSON.parse(localStorage.getItem("kostkitaUser") || "null");
+      if (!user) {
+        showToast("Silakan login terlebih dahulu untuk mengajukan sewa.", "error");
+        setTimeout(() => { window.location.href = "login.html"; }, 700);
+        return;
+      }
 
       const name = document.getElementById("tenantName").value.trim() || "Nama Mahasiswa";
       const email = document.getElementById("tenantEmail").value.trim();
@@ -267,11 +304,8 @@
       document.getElementById("confirmDuration").textContent = `${months} bulan`;
       document.getElementById("confirmTotalAmount").textContent = formatRupiah(total);
 
-      // Simpan data pesanan sementara untuk halaman pembayaran
-      localStorage.setItem(
-        "kostkita_booking",
-        JSON.stringify({
-          kostName: "Kost Dahlia",
+      const booking = {
+          kostName: KOST_NAME,
           tenantName: name,
           email,
           phone,
@@ -279,9 +313,31 @@
           months,
           monthlyPrice: MONTHLY_PRICE,
           totalAmount: total,
-          note
-        })
-      );
+          note,
+          user_id: user.id
+      };
+
+      const submitButton = document.querySelector("#rentForm button[type=submit]");
+      submitButton.disabled = true;
+      submitButton.textContent = "Menyimpan...";
+      try {
+        const response = await fetch("api.php?action=booking", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+            kost_id: Number(kostId), tenant_name: name, email, phone,
+            start_date: rawDate, months, note
+          })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Pengajuan gagal disimpan");
+        booking.bookingId = result.booking_id;
+        localStorage.setItem("kostkita_booking", JSON.stringify(booking));
+        showToast("Pengajuan sewa berhasil disimpan.");
+      } catch (error) {
+        showToast(error.message, "error");
+        submitButton.disabled = false;
+        submitButton.textContent = "Lanjutkan";
+        return;
+      }
 
       document.getElementById("stepFormSection").classList.add("hidden");
       document.getElementById("stepConfirmSection").classList.remove("hidden");

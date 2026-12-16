@@ -202,9 +202,17 @@
     }
 
     // Sinkronkan data pesanan dari halaman pengajuan-sewa jika ada
-    (function initPaymentSummary() {
+    (async function initPaymentSummary() {
       try {
-        const saved = JSON.parse(localStorage.getItem("kostkita_booking"));
+        let saved = JSON.parse(localStorage.getItem("kostkita_booking"));
+        // Jika dibuka dari tombol "Belum dibayar" di riwayat, ambil pesanan itu dari database
+        const bookingId = new URLSearchParams(location.search).get("booking_id");
+        if (bookingId) {
+          const response = await fetch("api.php?action=orders");
+          const result = await response.json();
+          const order = (result.data || []).find((item) => String(item.id) === bookingId);
+          if (order) saved = { bookingId: order.id, kostName: order.kost_name, months: order.months, totalAmount: order.total_amount };
+        }
         if (saved && saved.totalAmount) {
           bookingData = saved;
           const totalFormatted = formatRupiah(saved.totalAmount);
@@ -226,30 +234,28 @@
       selectedMethod = btn.dataset.method;
     }
 
-    function processPayment() {
-      const trxCode = "KK-2026-00125";
-      document.getElementById("receiptCode").textContent = trxCode;
-
-      // Simpan riwayat transaksi simulasi
-      try {
-        const history = JSON.parse(localStorage.getItem("kostkita_orders") || "[]");
-        history.unshift({
-          code: trxCode,
-          kostName: bookingData.kostName || "Kost Dahlia",
-          months: bookingData.months || 3,
-          startDate: bookingData.startDate || "1 Desember 2026",
-          totalAmount: bookingData.totalAmount || 4350000,
-          method: selectedMethod,
-          status: "Lunas"
-        });
-        localStorage.setItem("kostkita_orders", JSON.stringify(history));
-      } catch (err) {
-        // Abaikan jika storage tidak tersedia
+    async function processPayment() {
+      if (!bookingData.bookingId) {
+        showToast("Belum ada pengajuan sewa. Pilih kost dan ajukan sewa dulu.", "error");
+        setTimeout(() => { window.location.href = "cari-kost.html"; }, 1200);
+        return;
       }
-
-      document.getElementById("paymentStepSection").classList.add("hidden");
-      document.getElementById("paymentSuccessSection").classList.remove("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      try {
+        // Hanya kirim id booking: nominal dihitung server dari data pengajuan
+        const response = await fetch("api.php?action=payment", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ booking_id: bookingData.bookingId, method: selectedMethod })
+        });
+        const result = await response.json();
+        if (!response.ok) return showToast(result.error || "Pembayaran gagal disimpan", "error");
+        document.getElementById("receiptCode").textContent = result.code;
+        showToast("Pembayaran berhasil disimpan ke database.");
+        document.getElementById("paymentStepSection").classList.add("hidden");
+        document.getElementById("paymentSuccessSection").classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } catch (err) {
+        showToast("Server database belum berjalan. Pastikan Apache dan MySQL Laragon aktif.", "error");
+      }
     }
   </script>
   <script src="js/app.js"></script>

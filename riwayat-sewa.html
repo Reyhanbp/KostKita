@@ -129,38 +129,39 @@
   </footer>
 
   <script>
-    // Sinkronisasi transaksi baru dari halaman pembayaran jika user menyelesaikan simulasi
-    (function syncOrdersHistory() {
+    // Ambil riwayat transaksi dari database
+    (async function syncOrdersHistory() {
       try {
-        const savedOrders = JSON.parse(localStorage.getItem("kostkita_orders") || "[]");
+        const user = JSON.parse(localStorage.getItem("kostkitaUser") || "null");
+        const response = await fetch("api.php?action=orders");
+        const result = await response.json();
+        const savedOrders = result.data || [];
         if (!savedOrders.length) return;
 
         const historyList = document.getElementById("historyList");
-        const defaultUnpaidItem = {
-          kostName: "Kost Melati",
-          startDate: "15 Januari 2027",
-          months: 1,
-          totalAmount: 1200000,
-          paid: false
+        const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        const formatDate = (value) => {
+          const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
+          if (!match) return value || "-";
+          const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+          return `${parseInt(match[3], 10)} ${months[parseInt(match[2], 10) - 1]} ${match[1]}`;
         };
 
-        const itemsToRender = [
-          ...savedOrders.map((item) => ({
-            kostName: item.kostName || "Kost Dahlia",
-            startDate: item.startDate || "1 Desember 2026",
-            months: item.months || 3,
-            totalAmount: item.totalAmount || 4350000,
-            paid: true
-          })),
-          defaultUnpaidItem
-        ];
+        const itemsToRender = savedOrders.map((item) => ({
+          id: item.id,
+          kostName: escapeHtml(item.kost_name || "-"),
+          startDate: escapeHtml(formatDate(item.start_date)),
+          months: item.months || 1,
+          totalAmount: item.total_amount || 0,
+          paid: item.payment_status === "Berhasil"
+        }));
 
         historyList.innerHTML = itemsToRender
           .map((order) => {
             const formattedTotal = "Rp" + Number(order.totalAmount).toLocaleString("id-ID");
             const badgeHtml = order.paid
               ? `<span class="status-pill-badge status-paid">Berhasil</span>`
-              : `<a href="pembayaran.html" class="status-pill-badge status-unpaid">Belum dibayar</a>`;
+              : `<a href="pembayaran.html?booking_id=${order.id}" class="status-pill-badge status-unpaid">Belum dibayar</a>`;
 
             return `
                 <article class="history-card">

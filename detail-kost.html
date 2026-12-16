@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Detail Kost Dahlia | KostKita</title>
+  <title>Detail Kost | KostKita</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -36,8 +36,8 @@
     <div class="container">
       <!-- HEADER JUDUL -->
       <div class="detail-page-header">
-        <h1>Detail Kost Dahlia</h1>
-        <p class="detail-subtitle">
+        <h1 id="detailTitle">Detail Kost</h1>
+        <p class="detail-subtitle" id="detailSubtitle">
           Kost nyaman untuk mahasiswa, dekat kampus dan fasilitas umum.
         </p>
       </div>
@@ -49,7 +49,7 @@
           <!-- Foto Utama -->
           <div class="main-photo-box">
             <img id="mainKostPhoto" src="https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=1200"
-              alt="Foto Utama Kamar Kost Dahlia" />
+              alt="Foto utama kost" />
             <span class="photo-caption-tag" id="mainPhotoLabel">Foto Utama Kamar Kost</span>
           </div>
 
@@ -80,10 +80,10 @@
           <!-- Deskripsi & Peraturan Kost -->
           <div class="detail-desc-section">
             <h2>Deskripsi Kost</h2>
-            <p class="desc-text">
+            <p class="desc-text" id="detailDescription">
               Lingkungan nyaman dan aman untuk mahasiswa. Dekat kampus, minimarket, dan transportasi umum.
             </p>
-            <p class="rules-text">
+            <p class="rules-text" id="detailRules">
               <strong>Peraturan:</strong> Tamu wajib lapor • Menjaga kebersihan • Tidak membuat keributan
             </p>
           </div>
@@ -91,25 +91,20 @@
 
         <!-- KOLOM KANAN: KARTU INFO HARGA & FASILITAS -->
         <aside class="detail-sidebar-card">
-          <h2>Kost Dahlia</h2>
-          <p class="sidebar-address">Jl. Kampus No. 12 • Yogyakarta</p>
+          <h2 id="sidebarName">Kost</h2>
+          <p class="sidebar-address" id="sidebarAddress">Indonesia</p>
 
           <div class="sidebar-price">
-            <strong>Rp1.450.000</strong>
+            <strong id="sidebarPrice">Rp1.450.000</strong>
             <span>/bulan</span>
           </div>
 
           <div class="sidebar-facilities">
             <h3>Fasilitas</h3>
-            <ul>
-              <li>WiFi dan listrik</li>
-              <li>AC dan kamar mandi dalam</li>
-              <li>Parkir motor</li>
-              <li>Kasur, lemari, meja belajar</li>
-            </ul>
+            <ul id="sidebarFacilities"></ul>
           </div>
 
-          <a href="pengajuan-sewa.html" class="btn-ajukan-sewa">Ajukan Sewa</a>
+          <a href="pengajuan-sewa.html" class="btn-ajukan-sewa" id="btnAjukanSewa">Ajukan Sewa</a>
         </aside>
       </div>
     </div>
@@ -161,6 +156,48 @@
   </footer>
 
   <script>
+    const kostId = new URLSearchParams(location.search).get("id");
+    const PHOTO_LABELS = ["Foto 1 · Kamar Tidur & Meja Belajar", "Foto 2 · Area Kasur & Lemari", "Foto 3 · Ruang Bersama & Pencahayaan"];
+
+    function showDetailError(message) {
+      document.getElementById("detailTitle").textContent = "Kost tidak ditemukan";
+      document.getElementById("detailSubtitle").textContent = message;
+      document.getElementById("sidebarName").textContent = "-";
+      document.getElementById("sidebarAddress").textContent = "-";
+      document.getElementById("sidebarPrice").textContent = "-";
+      document.getElementById("detailDescription").textContent = "";
+      document.getElementById("detailRules").textContent = "";
+      const button = document.getElementById("btnAjukanSewa");
+      button.textContent = "Cari Kost Lain";
+      button.href = "cari-kost.html";
+    }
+
+    function renderDetail(kost) {
+      const labels = kost.facilities.map((f) => KK_FACILITIES[f] || f);
+      const place = kost.location ? (kost.campus ? `${kost.location} · ${kost.campus}` : kost.location) : "Lokasi belum diisi";
+      document.title = `Detail ${kost.name} | KostKita`;
+      document.getElementById("detailTitle").textContent = `Detail ${kost.name}`;
+      document.getElementById("sidebarName").textContent = kost.name;
+      document.getElementById("sidebarAddress").textContent = place;
+      document.getElementById("sidebarPrice").textContent = kkRupiah(kost.price);
+      document.getElementById("detailSubtitle").textContent = `Kost ${kost.category.toLowerCase()}${kost.campus ? " · " + kost.campus : ""}.`;
+      document.getElementById("detailDescription").textContent = kost.description || "Pemilik belum menambahkan deskripsi.";
+      document.getElementById("detailRules").innerHTML = `<strong>Informasi:</strong> Tipe penghuni: ${kkEscapeHtml(kost.category)}${labels.length ? " · " + kkEscapeHtml(labels.join(" · ")) : ""}`;
+      document.getElementById("sidebarFacilities").innerHTML = labels.length
+        ? labels.map((item) => `<li>${kkEscapeHtml(item)}</li>`).join("")
+        : "<li>Belum ada data fasilitas</li>";
+      // Kirim hanya id kost; nama dan harga diambil ulang dari database di halaman pengajuan
+      document.getElementById("btnAjukanSewa").href = "pengajuan-sewa.html?id=" + kost.id;
+      const photo = (index) => kost.photos[index] || kost.photos[0] || KK_DEFAULT_PHOTO;
+      document.getElementById("mainKostPhoto").src = photo(0);
+      document.getElementById("mainKostPhoto").alt = `Foto ${kost.name}`;
+      document.querySelectorAll(".thumb-card").forEach((card, index) => {
+        card.dataset.src = photo(index);
+        card.dataset.label = PHOTO_LABELS[index] || `Foto ${index + 1}`;
+        card.querySelector("img").src = photo(index);
+      });
+    }
+
     function changeMainPhoto(btn) {
       const mainPhoto = document.getElementById("mainKostPhoto");
       const mainLabel = document.getElementById("mainPhotoLabel");
@@ -173,6 +210,15 @@
       });
       btn.classList.add("active");
     }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      if (!/^\d+$/.test(kostId || "")) return showDetailError("Pilih kost dari halaman pencarian terlebih dahulu.");
+      try {
+        renderDetail(await kkFetchKosts(kostId));
+      } catch (error) {
+        showDetailError(error.message);
+      }
+    });
   </script>
   <script src="js/app.js"></script>
 </body>

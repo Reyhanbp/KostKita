@@ -37,12 +37,31 @@
         </div>
     </main>
 
+    <script src="js/app.js"></script>
     <script>
-        function handleAdminLogin(e) {
+        async function handleAdminLogin(e) {
             e.preventDefault();
+            if (localStorage.getItem("kostkitaUser")) {
+                showToast("Kamu sudah login. Silakan logout terlebih dahulu.", "error");
+                return;
+            }
             const email = document.getElementById("adminEmail").value.trim();
-            sessionStorage.setItem("kostkita_admin_email", email || "admin@kostkita.id");
-            window.location.href = "admin.html";
+            const password = document.getElementById("adminPassword").value;
+            try {
+                const response = await fetch("api.php?action=login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email, password, role: "Mitra Pemilik" })
+                });
+                const result = await response.json();
+                if (!response.ok) return showToast(result.error || "Login mitra gagal.", "error");
+                localStorage.setItem("kostkitaUser", JSON.stringify(result.user));
+                sessionStorage.setItem("kostkita_admin_email", result.user.email);
+                showToast("Login mitra berhasil.");
+                setTimeout(() => { window.location.href = "admin.html"; }, 500);
+            } catch (_) {
+                showToast("Tidak dapat terhubung ke server database.", "error");
+            }
         }
     </script>
 </body>

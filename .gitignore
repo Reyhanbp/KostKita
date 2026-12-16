@@ -1,0 +1,3 @@
+# Kredensial database tidak boleh ikut ke git
+config.local.php
+config.production.php
