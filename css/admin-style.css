@@ -50,7 +50,8 @@
 }
 
 .admin-form-group input,
-.admin-form-group select {
+.admin-form-group select,
+.admin-form-group textarea {
     width: 100%;
     background: #ffffff;
     border: 1px solid #dfe5e1;
@@ -63,12 +64,20 @@
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.admin-form-group input::placeholder {
+.admin-form-group textarea {
+    resize: vertical;
+    min-height: 84px;
+    line-height: 1.5;
+}
+
+.admin-form-group input::placeholder,
+.admin-form-group textarea::placeholder {
     color: #94a3b8;
 }
 
 .admin-form-group input:focus,
-.admin-form-group select:focus {
+.admin-form-group select:focus,
+.admin-form-group textarea:focus {
     border-color: var(--green);
     box-shadow: 0 0 0 3px rgba(21, 107, 56, 0.08);
 }
@@ -437,16 +446,31 @@
 .admin-modal-box {
     width: 100%;
     max-width: 430px;
+    max-height: calc(100vh - 40px);
+    display: flex;
+    flex-direction: column;
     background: #ffffff;
     border-radius: 16px;
     padding: 24px 26px;
     box-shadow: 0 24px 48px rgba(15, 23, 42, 0.18);
 }
 
+.admin-modal-box.wide {
+    max-width: 720px;
+}
+
+#modalBodyContent {
+    overflow-y: auto;
+    min-height: 0;
+    margin: 0 -10px;
+    padding: 0 10px;
+}
+
 .admin-modal-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-shrink: 0;
     margin-bottom: 18px;
 }
 
@@ -464,6 +488,83 @@
     cursor: pointer;
 }
 
+/* Form kost: 2 kolom, bagian berjudul, pil fasilitas */
+.admin-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 18px;
+}
+
+.admin-form-grid .span-2 {
+    grid-column: 1 / -1;
+}
+
+.form-section-title {
+    grid-column: 1 / -1;
+    margin: 6px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e8eee9;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--green);
+}
+
+.facility-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.admin-form-group label.check-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid #dfe5e1;
+    border-radius: 999px;
+    background: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+}
+
+.admin-form-group label.check-pill:hover {
+    border-color: var(--green);
+}
+
+.admin-form-group label.check-pill:has(input:checked) {
+    border-color: var(--green);
+    background: #ecf7f0;
+    color: var(--green);
+}
+
+.admin-form-group input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    accent-color: var(--green);
+    cursor: pointer;
+}
+
+.field-hint {
+    margin-top: 5px;
+    font-size: 0.72rem;
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.modal-submit-bar {
+    position: sticky;
+    bottom: 0;
+    padding: 12px 0 4px;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #fff 28%);
+}
+
 .modal-info-line {
     font-size: 0.85rem;
     color: #475569;
@@ -471,6 +572,21 @@
 }
 
 /* ================= RESPONSIVE ================= */
+@media (max-width: 600px) {
+    .admin-modal-backdrop {
+        padding: 10px;
+    }
+
+    .admin-modal-box {
+        padding: 18px 16px;
+        max-height: calc(100vh - 20px);
+    }
+
+    .admin-form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (max-width: 860px) {
     .admin-sidebar {
         position: fixed;

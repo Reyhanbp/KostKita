@@ -422,8 +422,9 @@
     }
 
     // Modal Helpers
-    function openModal(title, htmlContent) {
+    function openModal(title, htmlContent, wide = false) {
       document.getElementById("modalTitle").textContent = title;
+      document.querySelector(".admin-modal-box").classList.toggle("wide", wide);
       document.getElementById("modalBodyContent").innerHTML = htmlContent;
       document.getElementById("adminModalBackdrop").classList.remove("hidden");
     }
@@ -443,72 +444,87 @@
         owner_phone: "", bank_name: "", bank_account: "", bank_holder: ""
       };
       const facilityBoxes = Object.entries(KK_FACILITIES).map(([key, label]) =>
-        `<label style="display:inline-flex;gap:6px;margin:0 14px 6px 0"><input type="checkbox" name="mKostFacility" value="${key}" ${existing.facilities.includes(key) ? "checked" : ""} /> ${label}</label>`
+        `<label class="check-pill"><input type="checkbox" name="mKostFacility" value="${key}" ${existing.facilities.includes(key) ? "checked" : ""} /> ${label}</label>`
       ).join("");
 
       openModal(
         id ? "Edit Data Kost" : "Tambah Kost Baru",
         `
           <form onsubmit="saveKost(event, ${id})">
-            <div class="admin-form-group">
-              <label>Nama Kost</label>
-              <input type="text" id="mKostName" value="${escapeHtml(existing.name)}" required />
+            <div class="admin-form-grid">
+              <h4 class="form-section-title">Informasi kost</h4>
+              <div class="admin-form-group span-2">
+                <label for="mKostName">Nama kost</label>
+                <input type="text" id="mKostName" value="${escapeHtml(existing.name)}" required />
+              </div>
+              <div class="admin-form-group">
+                <label for="mKostCategory">Tipe penghuni</label>
+                <select id="mKostCategory">${statusOptions(["Putra", "Putri", "Campur"], existing.category)}</select>
+              </div>
+              <div class="admin-form-group">
+                <label for="mKostPrice">Harga / bulan (Rp)</label>
+                <input type="number" id="mKostPrice" min="1" value="${Number(existing.price)}" required />
+              </div>
+              <div class="admin-form-group span-2">
+                <label for="mKostStatus">Status tayang</label>
+                <select id="mKostStatus">${statusOptions(["Aktif", "Pending"], existing.status)}</select>
+                <p class="field-hint">Hanya kost berstatus Aktif yang tampil ke pencari kost.</p>
+              </div>
+
+              <h4 class="form-section-title">Lokasi</h4>
+              <div class="admin-form-group">
+                <label for="mKostLocation">Lokasi (kecamatan, kota)</label>
+                <input type="text" id="mKostLocation" value="${escapeHtml(existing.location)}" placeholder="Contoh: Sleman, DI Yogyakarta" />
+              </div>
+              <div class="admin-form-group">
+                <label for="mKostCampus">Patokan kampus</label>
+                <input type="text" id="mKostCampus" value="${escapeHtml(existing.campus)}" placeholder="Contoh: 600 m dari Fakultas Teknik UGM" />
+              </div>
+
+              <h4 class="form-section-title">Pemilik &amp; rekening pembayaran</h4>
+              <div class="admin-form-group">
+                <label for="mKostOwner">Nama pemilik</label>
+                <input type="text" id="mKostOwner" value="${escapeHtml(existing.owner)}" required />
+              </div>
+              <div class="admin-form-group">
+                <label for="mKostOwnerPhone">No. telepon / WhatsApp</label>
+                <input type="text" id="mKostOwnerPhone" value="${escapeHtml(existing.owner_phone)}" inputmode="tel" placeholder="Contoh: 081234567890" />
+              </div>
+              <div class="admin-form-group">
+                <label for="mKostBankName">Bank tujuan transfer</label>
+                <input type="text" id="mKostBankName" value="${escapeHtml(existing.bank_name)}" placeholder="Contoh: BCA" />
+              </div>
+              <div class="admin-form-group">
+                <label for="mKostBankAccount">Nomor rekening</label>
+                <input type="text" id="mKostBankAccount" value="${escapeHtml(existing.bank_account)}" inputmode="numeric" placeholder="Contoh: 1234567890" />
+              </div>
+              <div class="admin-form-group span-2">
+                <label for="mKostBankHolder">Atas nama rekening</label>
+                <input type="text" id="mKostBankHolder" value="${escapeHtml(existing.bank_holder)}" />
+                <p class="field-hint">Nomor telepon pemilik hanya ditampilkan ke penyewa setelah pembayaran tercatat.</p>
+              </div>
+
+              <h4 class="form-section-title">Fasilitas, deskripsi &amp; foto</h4>
+              <div class="admin-form-group span-2">
+                <label>Fasilitas</label>
+                <div class="facility-checks">${facilityBoxes}</div>
+              </div>
+              <div class="admin-form-group span-2">
+                <label for="mKostDescription">Deskripsi</label>
+                <textarea id="mKostDescription" rows="3">${escapeHtml(existing.description)}</textarea>
+              </div>
+              <div class="admin-form-group span-2">
+                <label for="mKostPhotos">URL foto</label>
+                <textarea id="mKostPhotos" rows="3" placeholder="https://...">${escapeHtml(existing.photos.join("\n"))}</textarea>
+                <p class="field-hint">Satu URL per baris. Foto pertama menjadi foto utama.</p>
+              </div>
             </div>
-            <div class="admin-form-group">
-              <label>Pemilik</label>
-              <input type="text" id="mKostOwner" value="${escapeHtml(existing.owner)}" required />
+            <div class="modal-submit-bar">
+              <button type="submit" class="btn-admin-login">Simpan Data Kost</button>
             </div>
-            <div class="admin-form-group">
-              <label>No. telepon / WhatsApp pemilik (ditampilkan ke penyewa setelah bayar)</label>
-              <input type="text" id="mKostOwnerPhone" value="${escapeHtml(existing.owner_phone)}" placeholder="Contoh: 081234567890" />
-            </div>
-            <div class="admin-form-group">
-              <label>Bank tujuan transfer</label>
-              <input type="text" id="mKostBankName" value="${escapeHtml(existing.bank_name)}" placeholder="Contoh: BCA" />
-            </div>
-            <div class="admin-form-group">
-              <label>Nomor rekening</label>
-              <input type="text" id="mKostBankAccount" value="${escapeHtml(existing.bank_account)}" inputmode="numeric" placeholder="Contoh: 1234567890" />
-            </div>
-            <div class="admin-form-group">
-              <label>Atas nama rekening</label>
-              <input type="text" id="mKostBankHolder" value="${escapeHtml(existing.bank_holder)}" />
-            </div>
-            <div class="admin-form-group">
-              <label>Lokasi (kecamatan, kota)</label>
-              <input type="text" id="mKostLocation" value="${escapeHtml(existing.location)}" placeholder="Contoh: Sleman, DI Yogyakarta" />
-            </div>
-            <div class="admin-form-group">
-              <label>Patokan kampus</label>
-              <input type="text" id="mKostCampus" value="${escapeHtml(existing.campus)}" placeholder="Contoh: 600 meter dari Fakultas Teknik UGM" />
-            </div>
-            <div class="admin-form-group">
-              <label>Tipe penghuni</label>
-              <select id="mKostCategory">${statusOptions(["Putra", "Putri", "Campur"], existing.category)}</select>
-            </div>
-            <div class="admin-form-group">
-              <label>Harga / bln (Rp)</label>
-              <input type="number" id="mKostPrice" min="1" value="${Number(existing.price)}" required />
-            </div>
-            <div class="admin-form-group">
-              <label>Status (hanya "Aktif" yang tampil ke pencari kost)</label>
-              <select id="mKostStatus">${statusOptions(["Aktif", "Pending"], existing.status)}</select>
-            </div>
-            <div class="admin-form-group">
-              <label>Fasilitas</label>
-              <div>${facilityBoxes}</div>
-            </div>
-            <div class="admin-form-group">
-              <label>Deskripsi</label>
-              <textarea id="mKostDescription" rows="3">${escapeHtml(existing.description)}</textarea>
-            </div>
-            <div class="admin-form-group">
-              <label>URL foto (satu per baris, foto pertama jadi foto utama)</label>
-              <textarea id="mKostPhotos" rows="3" placeholder="https://...">${escapeHtml(existing.photos.join("\n"))}</textarea>
-            </div>
-            <button type="submit" class="btn-admin-login">Simpan Data Kost</button>
           </form>
-        `
+        `,
+        true
       );
     }
 
