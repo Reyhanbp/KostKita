@@ -34,62 +34,60 @@
 
   <main class="pay-page-main">
     <div class="container">
-      <!-- ================= STATE 1: PEMBAYARAN ================= -->
+      <!-- ================= STATE 1: TRANSFER BANK ================= -->
       <section id="paymentStepSection">
         <div class="pay-page-header">
           <h1>Pembayaran</h1>
-          <p class="pay-subtitle">Pilih metode pembayaran yang tersedia.</p>
+          <p class="pay-subtitle">Transfer ke rekening pemilik kost, lalu konfirmasi di halaman ini.</p>
         </div>
 
         <div class="pay-layout">
-          <!-- KOLOM KIRI: PILIH METODE PEMBAYARAN -->
+          <!-- KOLOM KIRI: DETAIL REKENING -->
           <div class="pay-methods-card">
-            <h2>Pilih Metode Pembayaran</h2>
+            <h2>Transfer Bank</h2>
 
-            <div class="method-list" role="radiogroup" aria-label="Metode Pembayaran">
-              <!-- Opsi 1: Transfer Bank -->
-              <button type="button" class="method-option active" data-method="Transfer Bank"
-                onclick="selectPaymentMethod(this)">
-                <div class="method-info">
-                  <strong>Transfer Bank</strong>
-                  <span>BCA / BRI / Mandiri</span>
-                </div>
-                <span class="radio-indicator" aria-hidden="true"></span>
-              </button>
-
-              <!-- Opsi 2: QRIS -->
-              <button type="button" class="method-option" data-method="QRIS" onclick="selectPaymentMethod(this)">
-                <div class="method-info">
-                  <strong>QRIS</strong>
-                  <span>Scan kode QR</span>
-                </div>
-                <span class="radio-indicator" aria-hidden="true"></span>
-              </button>
-
-              <!-- Opsi 3: E-Wallet -->
-              <button type="button" class="method-option" data-method="E-Wallet" onclick="selectPaymentMethod(this)">
-                <div class="method-info">
-                  <strong>E-Wallet</strong>
-                  <span>OVO / DANA / GoPay</span>
-                </div>
-                <span class="radio-indicator" aria-hidden="true"></span>
-              </button>
+            <div class="receipt-box" id="bankBox">
+              <div class="receipt-row">
+                <span>Bank tujuan</span>
+                <strong id="bankName">Memuat...</strong>
+              </div>
+              <div class="receipt-row">
+                <span>Nomor rekening</span>
+                <strong><span id="bankAccount">-</span> <button type="button" id="copyAccountBtn" class="btn-copy-account" onclick="copyAccount()">Salin</button></strong>
+              </div>
+              <div class="receipt-row">
+                <span>Atas nama</span>
+                <strong id="bankHolder">-</strong>
+              </div>
+              <div class="receipt-row">
+                <span>Jumlah transfer</span>
+                <strong class="receipt-total" id="transferAmount">-</strong>
+              </div>
             </div>
+
+            <ol class="transfer-steps">
+              <li>Transfer sesuai jumlah di atas ke rekening tersebut.</li>
+              <li>Simpan bukti transfer.</li>
+              <li>Tekan <strong>Saya Sudah Transfer</strong>. Setelah itu nomor telepon pemilik kost akan ditampilkan.</li>
+            </ol>
+            <p class="transfer-warning hidden" id="noBankWarning">
+              Pemilik kost belum mengisi data rekening. Hubungi KostKita lewat WhatsApp +62 812-3456-7890.
+            </p>
           </div>
 
           <!-- KOLOM KANAN: RINGKASAN PEMBAYARAN -->
           <aside class="pay-summary-col">
             <div class="pay-summary-card">
               <h2>Ringkasan Pembayaran</h2>
-              <p class="summary-meta" id="paySummaryMeta">Kost Dahlia • 3 bulan</p>
+              <p class="summary-meta" id="paySummaryMeta">Memuat pesanan...</p>
 
               <div class="summary-total-row">
                 <span>Total</span>
-                <strong id="paySummaryTotal">Rp4.350.000</strong>
+                <strong id="paySummaryTotal">-</strong>
               </div>
 
-              <button type="button" class="btn-pay-now" onclick="processPayment()">
-                Bayar Sekarang
+              <button type="button" class="btn-pay-now" id="payButton" onclick="processPayment()" disabled>
+                Saya Sudah Transfer
               </button>
             </div>
 
@@ -103,7 +101,7 @@
         <div class="pay-page-header">
           <h1>Pembayaran Berhasil</h1>
           <p class="pay-subtitle">
-            Terima kasih! Pembayaran penyewaan kamu telah berhasil.
+            Terima kasih! Pembayaran penyewaan kamu telah tercatat.
           </p>
         </div>
 
@@ -122,13 +120,28 @@
             <div class="receipt-box">
               <div class="receipt-row">
                 <span>Nomor transaksi</span>
-                <strong id="receiptCode">KK-2026-00125</strong>
+                <strong id="receiptCode">-</strong>
               </div>
               <div class="receipt-row">
                 <span>Total pembayaran</span>
-                <strong class="receipt-total" id="receiptTotal">Rp4.350.000</strong>
+                <strong class="receipt-total" id="receiptTotal">-</strong>
               </div>
             </div>
+
+            <div class="receipt-box owner-contact-box">
+              <div class="receipt-row">
+                <span>Pemilik kost</span>
+                <strong id="ownerName">-</strong>
+              </div>
+              <div class="receipt-row">
+                <span>No. telepon / WhatsApp</span>
+                <strong id="ownerPhone">-</strong>
+              </div>
+              <a href="#" id="ownerWhatsapp" class="btn-success-primary hidden" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:12px">
+                Hubungi via WhatsApp
+              </a>
+            </div>
+            <p class="success-desc">Hubungi pemilik untuk mengatur waktu check-in dan serah terima kunci.</p>
 
             <div class="success-actions">
               <a href="riwayat-sewa.html" class="btn-success-primary">
@@ -190,73 +203,103 @@
   </footer>
 
   <script>
-    let selectedMethod = "Transfer Bank";
-    let bookingData = {
-      kostName: "Kost Dahlia",
-      months: 3,
-      totalAmount: 4350000
-    };
+    let currentOrder = null;
 
-    function formatRupiah(num) {
-      return "Rp" + Number(num).toLocaleString("id-ID");
+    const rupiah = (num) => "Rp" + Number(num || 0).toLocaleString("id-ID");
+    const hide = (id) => document.getElementById(id).classList.add("hidden");
+    const show = (id) => document.getElementById(id).classList.remove("hidden");
+    const setText = (id, value) => { document.getElementById(id).textContent = value; };
+
+    // Nomor Indonesia -> format wa.me (08xx -> 628xx)
+    function whatsappLink(phone) {
+      let digits = String(phone || "").replace(/\D/g, "");
+      if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+      return digits ? "https://wa.me/" + digits : "#";
     }
 
-    // Sinkronkan data pesanan dari halaman pengajuan-sewa jika ada
-    (async function initPaymentSummary() {
-      try {
-        let saved = JSON.parse(localStorage.getItem("kostkita_booking"));
-        // Jika dibuka dari tombol "Belum dibayar" di riwayat, ambil pesanan itu dari database
-        const bookingId = new URLSearchParams(location.search).get("booking_id");
-        if (bookingId) {
-          const response = await fetch("api.php?action=orders");
-          const result = await response.json();
-          const order = (result.data || []).find((item) => String(item.id) === bookingId);
-          if (order) saved = { bookingId: order.id, kostName: order.kost_name, months: order.months, totalAmount: order.total_amount };
-        }
-        if (saved && saved.totalAmount) {
-          bookingData = saved;
-          const totalFormatted = formatRupiah(saved.totalAmount);
-          document.getElementById("paySummaryMeta").textContent =
-            `${saved.kostName || "Kost Dahlia"} • ${saved.months || 3} bulan`;
-          document.getElementById("paySummaryTotal").textContent = totalFormatted;
-          document.getElementById("receiptTotal").textContent = totalFormatted;
-        }
-      } catch (err) {
-        // Gunakan nilai default jika localStorage kosong
-      }
-    })();
+    function showSuccess(code, total, owner) {
+      setText("receiptCode", code || "-");
+      setText("receiptTotal", rupiah(total));
+      setText("ownerName", owner.name || "Pemilik kost");
+      setText("ownerPhone", owner.phone || "Belum tersedia");
+      const wa = document.getElementById("ownerWhatsapp");
+      if (owner.phone) { wa.href = whatsappLink(owner.phone); wa.classList.remove("hidden"); } else { wa.classList.add("hidden"); }
+      hide("paymentStepSection");
+      show("paymentSuccessSection");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
 
-    function selectPaymentMethod(btn) {
-      document.querySelectorAll(".method-option").forEach((el) => {
-        el.classList.remove("active");
-      });
-      btn.classList.add("active");
-      selectedMethod = btn.dataset.method;
+    function copyAccount() {
+      const account = document.getElementById("bankAccount").textContent;
+      navigator.clipboard.writeText(account).then(
+        () => showToast("Nomor rekening disalin."),
+        () => showToast("Gagal menyalin. Salin manual nomor rekeningnya.", "error")
+      );
+    }
+
+    // Muat pesanan dari database (bukan dari localStorage), supaya nominal dan rekening selalu sesuai server
+    async function initPayment() {
+      const back = (message) => {
+        showToast(message, "error");
+        setTimeout(() => { window.location.href = "cari-kost.html"; }, 1500);
+      };
+      let bookingId = new URLSearchParams(location.search).get("booking_id");
+      if (!bookingId) {
+        try { bookingId = (JSON.parse(localStorage.getItem("kostkita_booking")) || {}).bookingId; } catch (_) {}
+      }
+      if (!bookingId) return back("Belum ada pengajuan sewa. Pilih kost dan ajukan sewa dulu.");
+      try {
+        const response = await fetch("api.php?action=orders");
+        const result = await response.json();
+        if (response.status === 401) { showToast("Silakan login terlebih dahulu.", "error"); setTimeout(() => { window.location.href = "login.html"; }, 900); return; }
+        currentOrder = (result.data || []).find((item) => String(item.id) === String(bookingId));
+      } catch (_) {
+        return showToast("Server database belum berjalan. Pastikan Apache dan MySQL Laragon aktif.", "error");
+      }
+      if (!currentOrder) return back("Pesanan tidak ditemukan.");
+
+      if (currentOrder.payment_status === "Berhasil") {
+        return showSuccess(currentOrder.code, currentOrder.total_amount, { name: currentOrder.owner_name, phone: currentOrder.owner_phone });
+      }
+      setText("paySummaryMeta", `${currentOrder.kost_name} • ${currentOrder.months} bulan`);
+      setText("paySummaryTotal", rupiah(currentOrder.total_amount));
+      setText("transferAmount", rupiah(currentOrder.total_amount));
+      const hasBank = currentOrder.bank_name && currentOrder.bank_account;
+      setText("bankName", currentOrder.bank_name || "Belum diisi");
+      setText("bankAccount", currentOrder.bank_account || "-");
+      setText("bankHolder", currentOrder.bank_holder || currentOrder.owner_name || "-");
+      if (hasBank) {
+        document.getElementById("payButton").disabled = false;
+      } else {
+        hide("copyAccountBtn");
+        show("noBankWarning");
+      }
     }
 
     async function processPayment() {
-      if (!bookingData.bookingId) {
-        showToast("Belum ada pengajuan sewa. Pilih kost dan ajukan sewa dulu.", "error");
-        setTimeout(() => { window.location.href = "cari-kost.html"; }, 1200);
-        return;
-      }
+      if (!currentOrder) return;
+      const button = document.getElementById("payButton");
+      button.disabled = true;
       try {
         // Hanya kirim id booking: nominal dihitung server dari data pengajuan
         const response = await fetch("api.php?action=payment", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ booking_id: bookingData.bookingId, method: selectedMethod })
+          body: JSON.stringify({ booking_id: currentOrder.id, method: "Transfer Bank" })
         });
         const result = await response.json();
-        if (!response.ok) return showToast(result.error || "Pembayaran gagal disimpan", "error");
-        document.getElementById("receiptCode").textContent = result.code;
-        showToast("Pembayaran berhasil disimpan ke database.");
-        document.getElementById("paymentStepSection").classList.add("hidden");
-        document.getElementById("paymentSuccessSection").classList.remove("hidden");
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        if (!response.ok) {
+          button.disabled = false;
+          return showToast(result.error || "Pembayaran gagal disimpan", "error");
+        }
+        showToast("Pembayaran tercatat.");
+        showSuccess(result.code, currentOrder.total_amount, result.owner || {});
       } catch (err) {
+        button.disabled = false;
         showToast("Server database belum berjalan. Pastikan Apache dan MySQL Laragon aktif.", "error");
       }
     }
+
+    window.addEventListener("DOMContentLoaded", initPayment);
   </script>
   <script src="js/app.js"></script>
 </body>

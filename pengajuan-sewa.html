@@ -330,6 +330,7 @@
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Pengajuan gagal disimpan");
         booking.bookingId = result.booking_id;
+        document.querySelector("a.btn-rent-primary").href = "pembayaran.html?booking_id=" + result.booking_id;
         localStorage.setItem("kostkita_booking", JSON.stringify(booking));
         showToast("Pengajuan sewa berhasil disimpan.");
       } catch (error) {

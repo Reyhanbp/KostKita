@@ -47,6 +47,7 @@ $db->exec("CREATE TABLE IF NOT EXISTS kosts (id INT AUTO_INCREMENT PRIMARY KEY, 
 // Tabel kosts versi lama belum punya kolom detail; tambahkan bila belum ada.
 $kostColumns = $db->query('SHOW COLUMNS FROM kosts')->fetchAll(PDO::FETCH_COLUMN);
 $migrated = false;
+$needsContactSeed = !in_array('owner_phone', $kostColumns, true);
 foreach ([
   'location' => "VARCHAR(190) NOT NULL DEFAULT ''",
   'campus' => "VARCHAR(120) NOT NULL DEFAULT ''",
@@ -55,6 +56,10 @@ foreach ([
   'facilities' => "VARCHAR(255) NOT NULL DEFAULT ''",
   'description' => 'TEXT NULL',
   'photos' => 'TEXT NULL',
+  'owner_phone' => "VARCHAR(30) NOT NULL DEFAULT ''",
+  'bank_name' => "VARCHAR(40) NOT NULL DEFAULT ''",
+  'bank_account' => "VARCHAR(40) NOT NULL DEFAULT ''",
+  'bank_holder' => "VARCHAR(100) NOT NULL DEFAULT ''",
 ] as $column => $definition) {
   if (!in_array($column, $kostColumns, true)) { $db->exec("ALTER TABLE kosts ADD COLUMN `$column` $definition"); $migrated = true; }
 }
@@ -81,11 +86,28 @@ $kostSeeds = [
   ['Tembalang Residence', 1350000, 'Putra', 'Tembalang, Semarang', 'Dekat Undip', 4.5, 'wifi,km-dalam,parkir,kasur', 'Kost putra di Tembalang dekat Universitas Diponegoro (Undip), Semarang.', [$photoB, $photoA, $photoC]],
   ['Solo Nest Manahan', 850000, 'Campur', 'Banjarsari, Surakarta', 'Dekat UNS', 4.6, 'wifi,dapur,parkir,kasur', 'Kost campur di Manahan, Banjarsari, dekat Universitas Sebelas Maret (UNS), Surakarta.', [$photoC, $photoA, $photoB]],
 ];
+// Kontak pemilik dan rekening untuk 9 kost awal: DATA CONTOH, ganti lewat panel admin dengan data asli.
+$kostContacts = [
+  "Kost D'Kalyana Pogung Baru" => ['Ibu Sari', '081234500001', 'BCA', '1234567801'],
+  'Kost Griya Asri Kukusan Estetik' => ['Ibu Rina', '081234500002', 'BRI', '1234567802'],
+  'Kost Paviliun Nirwana Dago Asri' => ['Bapak Dedi', '081234500003', 'Mandiri', '1234567803'],
+  'Kost Melati Seturan' => ['Ibu Wati', '081234500004', 'BCA', '1234567804'],
+  'Kost Amarta Kukusan' => ['Bapak Budi', '081234500005', 'BNI', '1234567805'],
+  'Pondok Cendana Dago' => ['Ibu Ratna', '081234500006', 'BCA', '1234567806'],
+  'Green House Suhat' => ['Bapak Agus', '081234500007', 'BRI', '1234567807'],
+  'Tembalang Residence' => ['Ibu Lestari', '081234500008', 'Mandiri', '1234567808'],
+  'Solo Nest Manahan' => ['Bapak Joko', '081234500009', 'BNI', '1234567809'],
+];
 $seedExists = $db->prepare('SELECT 1 FROM kosts WHERE name = ? LIMIT 1');
 $seedInsert = $db->prepare("INSERT INTO kosts (name, owner, price, status, category, location, campus, rating, facilities, description, photos) VALUES (?, 'Mitra KostKita', ?, 'Aktif', ?, ?, ?, ?, ?, ?, ?)");
+$seedNeeded = $seedNeeded || $needsContactSeed;
 foreach ($seedNeeded ? $kostSeeds : [] as [$sName, $sPrice, $sCategory, $sLocation, $sCampus, $sRating, $sFacilities, $sDescription, $sPhotos]) {
   $seedExists->execute([$sName]);
   if (!$seedExists->fetchColumn()) $seedInsert->execute([$sName, $sPrice, $sCategory, $sLocation, $sCampus, $sRating, $sFacilities, $sDescription, implode("\n", $sPhotos)]);
+}
+if ($needsContactSeed) {
+  $contactUpdate = $db->prepare("UPDATE kosts SET owner = ?, owner_phone = ?, bank_name = ?, bank_account = ?, bank_holder = ? WHERE name = ? AND owner_phone = ''");
+  foreach ($kostContacts as $cName => [$cOwner, $cPhone, $cBank, $cAccount]) $contactUpdate->execute([$cOwner, $cPhone, $cBank, $cAccount, $cOwner, $cName]);
 }
 
 function body(): array { $data = json_decode(file_get_contents('php://input'), true); return is_array($data) ? $data : []; }
@@ -99,14 +121,17 @@ function required(array $data, array $fields): void {
   }
 }
 // Bentuk baris kosts menjadi JSON yang rapi (fasilitas & foto jadi array)
-function kostOut(array $r): array {
-  return [
+function kostOut(array $r, bool $admin = false): array {
+  $out = [
     'id' => (int)$r['id'], 'name' => $r['name'], 'owner' => $r['owner'], 'price' => (int)$r['price'], 'status' => $r['status'],
     'category' => $r['category'], 'location' => $r['location'], 'campus' => $r['campus'], 'rating' => (float)$r['rating'],
     'facilities' => array_values(array_filter(explode(',', (string)$r['facilities']))),
     'description' => (string)($r['description'] ?? ''),
     'photos' => array_values(array_filter(array_map('trim', preg_split('/\R/', (string)($r['photos'] ?? '')) ?: []))),
   ];
+  // Nomor pemilik dan rekening tidak untuk publik: pemilik baru dibuka setelah bayar (lihat orders/payment)
+  if ($admin) $out += ['owner_phone' => $r['owner_phone'], 'bank_name' => $r['bank_name'], 'bank_account' => $r['bank_account'], 'bank_holder' => $r['bank_holder']];
+  return $out;
 }
 function currentUser(): ?array { return $_SESSION['user'] ?? null; }
 function requireLogin(): array { $user = currentUser(); if (!$user) response(['error' => 'Sesi login tidak ditemukan'], 401); return $user; }
@@ -114,7 +139,7 @@ function requireLogin(): array { $user = currentUser(); if (!$user) response(['e
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
 $input = body();
-const PAYMENT_METHODS = ['Transfer Bank', 'QRIS', 'E-Wallet'];
+const PAYMENT_METHODS = ['Transfer Bank'];
 
 try {
   if ($action === 'me' && $method === 'GET') response(['user' => currentUser()]);
@@ -194,12 +219,20 @@ try {
     $db->prepare('INSERT INTO payments (booking_id, code, method, total_amount) VALUES (?, ?, ?, ?)')->execute([$bookingId, $code, $payMethod, (int)$booking['total_amount']]);
     $db->prepare("UPDATE bookings SET status = 'Disetujui' WHERE id = ?")->execute([$bookingId]);
     $db->commit();
-    response(['message' => 'Pembayaran tersimpan', 'code' => $code, 'booking_id' => $bookingId], 201);
+    $stmt = $db->prepare('SELECT owner, owner_phone FROM kosts WHERE id = ?');
+    $stmt->execute([$booking['kost_id']]);
+    $owner = $stmt->fetch() ?: ['owner' => '', 'owner_phone' => ''];
+    response(['message' => 'Pembayaran tersimpan', 'code' => $code, 'booking_id' => $bookingId, 'owner' => ['name' => $owner['owner'], 'phone' => $owner['owner_phone']]], 201);
   }
   if ($action === 'orders' && $method === 'GET') {
     $user = requireLogin();
-    $stmt = $db->prepare('SELECT b.*, p.code, p.method, p.status AS payment_status FROM bookings b LEFT JOIN payments p ON p.booking_id = b.id WHERE b.user_id = ? ORDER BY b.id DESC');
-    $stmt->execute([$user['id']]); response(['data' => $stmt->fetchAll()]);
+    $stmt = $db->prepare('SELECT b.*, p.code, p.method, p.status AS payment_status, k.owner AS owner_name, k.owner_phone, k.bank_name, k.bank_account, k.bank_holder FROM bookings b LEFT JOIN payments p ON p.booking_id = b.id LEFT JOIN kosts k ON k.id = b.kost_id WHERE b.user_id = ? ORDER BY b.id DESC');
+    $stmt->execute([$user['id']]);
+    $orders = $stmt->fetchAll();
+    // Nomor pemilik hanya diberikan setelah pembayaran tercatat berhasil
+    foreach ($orders as &$order) { if (($order['payment_status'] ?? '') !== 'Berhasil') $order['owner_phone'] = null; }
+    unset($order);
+    response(['data' => $orders]);
   }
 
   // ---------- Endpoint panel admin (khusus akun Mitra Pemilik) ----------
@@ -208,7 +241,7 @@ try {
     if (($admin['role'] ?? '') !== 'Mitra Pemilik') response(['error' => 'Akses hanya untuk akun Mitra Pemilik'], 403);
 
     if ($action === 'admin_overview' && $method === 'GET') {
-      $kosts = array_map('kostOut', $db->query('SELECT * FROM kosts ORDER BY id')->fetchAll());
+      $kosts = array_map(fn($row) => kostOut($row, true), $db->query('SELECT * FROM kosts ORDER BY id')->fetchAll());
       $users = $db->query("SELECT id, name, email, phone, role, created_at FROM users WHERE role = 'Mahasiswa' ORDER BY id")->fetchAll();
       $bookings = $db->query('SELECT id, kost_name, tenant_name, email, phone, start_date, months, total_amount, note, status, created_at FROM bookings ORDER BY id DESC')->fetchAll();
       $payments = $db->query('SELECT p.id, p.booking_id, p.code, p.method, p.total_amount, p.status, p.paid_at, b.tenant_name, b.kost_name FROM payments p JOIN bookings b ON b.id = p.booking_id ORDER BY p.id DESC')->fetchAll();
@@ -227,13 +260,15 @@ try {
       $facilities = is_array($input['facilities'] ?? null) ? array_values(array_intersect(KOST_FACILITIES, $input['facilities'])) : [];
       // Foto: satu URL per baris, hanya http(s)
       $photos = array_values(array_filter(array_map('trim', preg_split('/\R/', text($input, 'photos')) ?: []), fn($u) => preg_match('#^https?://\S+$#i', $u) === 1));
-      $fields = [text($input, 'name'), text($input, 'owner'), $price, $status, $category, text($input, 'location'), text($input, 'campus'), implode(',', $facilities), text($input, 'description'), implode("\n", $photos)];
+      $ownerPhone = preg_replace('/[^0-9+]/', '', text($input, 'owner_phone'));
+      $bankAccount = preg_replace('/[^0-9]/', '', text($input, 'bank_account'));
+      $fields = [text($input, 'name'), text($input, 'owner'), $price, $status, $category, text($input, 'location'), text($input, 'campus'), implode(',', $facilities), text($input, 'description'), implode("\n", $photos), $ownerPhone, text($input, 'bank_name'), $bankAccount, text($input, 'bank_holder')];
       if (!empty($input['id'])) {
-        $stmt = $db->prepare('UPDATE kosts SET name = ?, owner = ?, price = ?, status = ?, category = ?, location = ?, campus = ?, facilities = ?, description = ?, photos = ? WHERE id = ?');
+        $stmt = $db->prepare('UPDATE kosts SET name = ?, owner = ?, price = ?, status = ?, category = ?, location = ?, campus = ?, facilities = ?, description = ?, photos = ?, owner_phone = ?, bank_name = ?, bank_account = ?, bank_holder = ? WHERE id = ?');
         $stmt->execute([...$fields, (int)$input['id']]);
         response(['message' => 'Data kost diperbarui']);
       }
-      $stmt = $db->prepare('INSERT INTO kosts (name, owner, price, status, category, location, campus, facilities, description, photos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      $stmt = $db->prepare('INSERT INTO kosts (name, owner, price, status, category, location, campus, facilities, description, photos, owner_phone, bank_name, bank_account, bank_holder) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
       $stmt->execute($fields);
       response(['message' => 'Data kost ditambahkan', 'id' => (int)$db->lastInsertId()], 201);
     }

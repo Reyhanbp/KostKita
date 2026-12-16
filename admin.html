@@ -439,7 +439,8 @@
     function openKostModal(id = null) {
       const existing = kostData.find((k) => Number(k.id) === id) || {
         name: "", owner: "", price: 1300000, status: "Aktif", category: "Campur",
-        location: "", campus: "", facilities: [], description: "", photos: []
+        location: "", campus: "", facilities: [], description: "", photos: [],
+        owner_phone: "", bank_name: "", bank_account: "", bank_holder: ""
       };
       const facilityBoxes = Object.entries(KK_FACILITIES).map(([key, label]) =>
         `<label style="display:inline-flex;gap:6px;margin:0 14px 6px 0"><input type="checkbox" name="mKostFacility" value="${key}" ${existing.facilities.includes(key) ? "checked" : ""} /> ${label}</label>`
@@ -456,6 +457,22 @@
             <div class="admin-form-group">
               <label>Pemilik</label>
               <input type="text" id="mKostOwner" value="${escapeHtml(existing.owner)}" required />
+            </div>
+            <div class="admin-form-group">
+              <label>No. telepon / WhatsApp pemilik (ditampilkan ke penyewa setelah bayar)</label>
+              <input type="text" id="mKostOwnerPhone" value="${escapeHtml(existing.owner_phone)}" placeholder="Contoh: 081234567890" />
+            </div>
+            <div class="admin-form-group">
+              <label>Bank tujuan transfer</label>
+              <input type="text" id="mKostBankName" value="${escapeHtml(existing.bank_name)}" placeholder="Contoh: BCA" />
+            </div>
+            <div class="admin-form-group">
+              <label>Nomor rekening</label>
+              <input type="text" id="mKostBankAccount" value="${escapeHtml(existing.bank_account)}" inputmode="numeric" placeholder="Contoh: 1234567890" />
+            </div>
+            <div class="admin-form-group">
+              <label>Atas nama rekening</label>
+              <input type="text" id="mKostBankHolder" value="${escapeHtml(existing.bank_holder)}" />
             </div>
             <div class="admin-form-group">
               <label>Lokasi (kecamatan, kota)</label>
@@ -501,6 +518,10 @@
         id,
         name: document.getElementById("mKostName").value.trim(),
         owner: document.getElementById("mKostOwner").value.trim(),
+        owner_phone: document.getElementById("mKostOwnerPhone").value.trim(),
+        bank_name: document.getElementById("mKostBankName").value.trim(),
+        bank_account: document.getElementById("mKostBankAccount").value.trim(),
+        bank_holder: document.getElementById("mKostBankHolder").value.trim(),
         location: document.getElementById("mKostLocation").value.trim(),
         campus: document.getElementById("mKostCampus").value.trim(),
         category: document.getElementById("mKostCategory").value,

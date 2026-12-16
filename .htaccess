@@ -1,0 +1,7 @@
+# Selalu validasi ulang HTML/JS/CSS/PHP ke server (ETag), jadi perubahan kode langsung terpakai
+# dan browser tidak menjalankan halaman lama yang tidak cocok dengan api.php terbaru.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css|php)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

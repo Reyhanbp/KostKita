@@ -136,9 +136,11 @@
         const response = await fetch("api.php?action=orders");
         const result = await response.json();
         const savedOrders = result.data || [];
-        if (!savedOrders.length) return;
-
         const historyList = document.getElementById("historyList");
+        if (!savedOrders.length) {
+          historyList.innerHTML = '<p class="history-subtitle">Belum ada riwayat penyewaan. <a href="cari-kost.html">Cari kost sekarang</a>.</p>';
+          return;
+        }
         const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
         const formatDate = (value) => {
           const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "");
@@ -153,7 +155,9 @@
           startDate: escapeHtml(formatDate(item.start_date)),
           months: item.months || 1,
           totalAmount: item.total_amount || 0,
-          paid: item.payment_status === "Berhasil"
+          paid: item.payment_status === "Berhasil",
+          ownerName: escapeHtml(item.owner_name || "Pemilik kost"),
+          ownerPhone: item.owner_phone ? escapeHtml(item.owner_phone) : ""
         }));
 
         historyList.innerHTML = itemsToRender
@@ -168,6 +172,7 @@
                   <div class="history-kost-info">
                     <h2>${order.kostName}</h2>
                     <p>${order.startDate} • ${order.months} bulan</p>
+                    ${order.paid && order.ownerPhone ? `<p>Pemilik: ${order.ownerName} · <a href="https://wa.me/${order.ownerPhone.replace(/^0/, "62").replace(/\D/g, "")}" target="_blank" rel="noopener">${order.ownerPhone}</a></p>` : ""}
                   </div>
                   <div class="history-price-info">
                     <strong>${formattedTotal}</strong>

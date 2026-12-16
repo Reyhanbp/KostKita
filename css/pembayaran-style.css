@@ -381,3 +381,60 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* ===== Transfer bank & kontak pemilik ===== */
+.pay-methods-card .receipt-box {
+    margin: 4px 0 18px;
+}
+
+.pay-methods-card .receipt-row,
+.owner-contact-box .receipt-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+}
+
+.btn-copy-account {
+    margin-left: 8px;
+    padding: 4px 10px;
+    border: 1px solid var(--green);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--green);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-copy-account:hover {
+    background: #ecf7f0;
+}
+
+.transfer-steps {
+    margin: 0 0 12px 18px;
+    padding: 0;
+    color: #475569;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.transfer-warning {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.owner-contact-box {
+    margin-top: 14px;
+}
+
+.btn-pay-now:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
